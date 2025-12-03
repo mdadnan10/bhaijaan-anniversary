@@ -1,69 +1,194 @@
 package com.anniversary.backend.scheduler;
 
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Scheduled;
+
+import jakarta.mail.internet.MimeMessage;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @Component
 public class AnniversaryScheduler {
 
-        @Autowired
-        private JavaMailSender sender;
+        private final JavaMailSender mailSender;
 
         @Value("${app.recipients}")
         private String recipients;
 
-        private final String FRONTEND_URL = "https://your-website-url.com/#surprises";
+        @Value("${app.frontend-url}")
+        private String frontendUrl;
+
+        public AnniversaryScheduler(JavaMailSender mailSender) {
+            this.mailSender = mailSender;
+        }
+
+        // Map of section names and their unlock dates
+        private static final Map<String, LocalDate> UNLOCK_DATES = new LinkedHashMap<>();
+
+        static {
+            // Weekly unlocks (match your FE)
+            UNLOCK_DATES.put("Week 1 – Bachpan & Roots", LocalDate.of(2025, 11, 30));
+            UNLOCK_DATES.put("Week 2 – Teenage & Shaitaaniyan", LocalDate.of(2025, 12, 7));
+            UNLOCK_DATES.put("Week 3 – Shaadi Ki Taiyaari", LocalDate.of(2025, 12, 14));
+            UNLOCK_DATES.put("Week 4 – Shaadi Ki Yaadein", LocalDate.of(2025, 12, 21));
+            UNLOCK_DATES.put("Week 5 – Trips & Adventures", LocalDate.of(2025, 12, 28));
+            UNLOCK_DATES.put("Week 6 – Family Functions", LocalDate.of(2026, 1, 4));
+            UNLOCK_DATES.put("Week 7 – What We Learnt From You", LocalDate.of(2026, 1, 11));
+            UNLOCK_DATES.put("Week 8 – Dil Se – Family Wishes", LocalDate.of(2026, 1, 18));
+            UNLOCK_DATES.put("Week 9 – Build-up to 16 Feb", LocalDate.of(2026, 1, 25));
+
+            // Daily (1–16 Feb)
+            UNLOCK_DATES.put("Day 1 – Countdown Begins", LocalDate.of(2026, 2, 1));
+            UNLOCK_DATES.put("Day 2 – First Little Memory", LocalDate.of(2026, 2, 2));
+            UNLOCK_DATES.put("Day 3 – Smile Throwback", LocalDate.of(2026, 2, 3));
+            UNLOCK_DATES.put("Day 4 – Family Moment", LocalDate.of(2026, 2, 4));
+            UNLOCK_DATES.put("Day 5 – Candid Laughter", LocalDate.of(2026, 2, 5));
+            UNLOCK_DATES.put("Day 6 – Little Gesture", LocalDate.of(2026, 2, 6));
+            UNLOCK_DATES.put("Day 7 – Inside Joke", LocalDate.of(2026, 2, 7));
+            UNLOCK_DATES.put("Day 8 – Throwback Click", LocalDate.of(2026, 2, 8));
+            UNLOCK_DATES.put("Day 9 – Sweet Note", LocalDate.of(2026, 2, 9));
+            UNLOCK_DATES.put("Day 10 – Another Memory", LocalDate.of(2026, 2, 10));
+            UNLOCK_DATES.put("Day 11 – Trip Throwback", LocalDate.of(2026, 2, 11));
+            UNLOCK_DATES.put("Day 12 – Random Selfie", LocalDate.of(2026, 2, 12));
+            UNLOCK_DATES.put("Day 13 – Little Appreciation", LocalDate.of(2026, 2, 13));
+            UNLOCK_DATES.put("Day 14 – Valentine Vibes", LocalDate.of(2026, 2, 14));
+            UNLOCK_DATES.put("Day 15 – Almost There", LocalDate.of(2026, 2, 15));
+            UNLOCK_DATES.put("Day 16 – Anniversary Surprise", LocalDate.of(2026, 2, 16));
+        }
+
+        // Runs once every morning at 08:00 (server time)
+        // Mail sirf tab jayega jab aaj ki date kisi unlock date se match karegi
+        @Scheduled(cron = "0 0 8 * * *")
+        public void sendUnlockMailsIfAny() {
+            LocalDate today = LocalDate.now();
+
+            UNLOCK_DATES.forEach((sectionName, date) -> {
+                if (today.isEqual(date)) {
+                    sendUnlockMail(sectionName, date);
+                }
+            });
+        }
 
         private void sendUnlockMail(String sectionName, LocalDate date) {
             try {
+                String[] toAddresses = recipients.split(",");
 
-                String html = Files.readString(Path.of("src/main/resources/templates/unlock-mail.html"));
+                MimeMessage message = mailSender.createMimeMessage();
+                MimeMessageHelper helper =
+                        new MimeMessageHelper(message, "UTF-8");
 
-                html = html.replace("{sectionName}", sectionName)
-                        .replace("{date}", date.toString())
-                        .replace("{url}", FRONTEND_URL);
+                helper.setTo(toAddresses);
+                helper.setSubject("🎉 New Surprise Unlocked: " + sectionName);
 
-                MimeMessage message = sender.createMimeMessage();
-                MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+                String htmlBody = buildHtmlBody(sectionName, date);
+                helper.setText(htmlBody, true); // true = HTML
 
-                helper.setTo(recipients.split(","));
-                helper.setSubject("🎉 Surprise Unlocked — " + sectionName);
-                helper.setText(html, true);
+                mailSender.send(message);
+                System.out.println("Unlock mail sent for: " + sectionName);
 
-                sender.send(message);
-                System.out.println("Unlock mail sent: " + sectionName);
-
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ex) {
+                ex.printStackTrace();
             }
         }
 
-        // ---- Week 1 ----
-        @Scheduled(cron = "0 0 8 30 11 *")   // 30 Nov, 8 AM
-        public void week1() {
-            sendUnlockMail("Week 1", LocalDate.of(2025, 11, 30));
-        }
+    private String buildHtmlBody(String sectionName, LocalDate date) {
+        String url = frontendUrl + "/#surprises";
 
-        // ---- Week 2 ----
-        @Scheduled(cron = "0 0 8 7 12 *")
-        public void week2() {
-            sendUnlockMail("Week 2", LocalDate.of(2025, 12, 7));
-        }
+        return """
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8"/>
+                <style>
+                    body {
+                        font-family: 'Segoe UI', Arial, sans-serif;
+                        background: #fff7f2;
+                        padding: 20px;
+                        color: #4A3B40;
+                    }
 
-        // ---- Week 3 ----
-        @Scheduled(cron = "0 0 8 14 12 *")
-        public void week3() {
-            sendUnlockMail("Week 3", LocalDate.of(2025, 12, 14));
-        }
+                    .card {
+                        max-width: 600px;
+                        margin: auto;
+                        background: linear-gradient(135deg, #fff8ef, #fdeeff);
+                        border-radius: 18px;
+                        padding: 25px;
+                        box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+                    }
 
-        // ---- Feb Daily ----
-        @Scheduled(cron = "0 0 8 1 2 *")
-        public void day1() { sendUnlockMail("Day 1", LocalDate.of(2026, 2, 1)); }
+                    h2 {
+                        color: #7a2643;
+                        margin-bottom: 10px;
+                        text-align: center;
+                        font-size: 1.6rem;
+                    }
 
-        @Scheduled(cron = "0 0 8 2 2 *")
-        public void day2() { sendUnlockMail("Day 2", LocalDate.of(2026, 2, 2)); }
+                    p {
+                        font-size: 1rem;
+                        line-height: 1.5;
+                    }
 
-        @Scheduled(cron = "0 0 8 16 2 *")
-        public void finalDay() { sendUnlockMail("Final Surprise", LocalDate.of(2026, 2, 16)); }
+                    .btn {
+                        display: inline-block;
+                        margin-top: 20px;
+                        padding: 12px 25px;
+                        background: #7a2643;
+                        color: white;
+                        text-decoration: none;
+                        border-radius: 999px;
+                        font-size: 0.95rem;
+                    }
 
+                    .footer {
+                        margin-top: 25px;
+                        text-align: center;
+                        font-size: 0.8rem;
+                        color: #7f6f72;
+                    }
+                </style>
+            </head>
+
+                <body>
+                    <div class="card">
+                
+                        <h2>✨ Aaj ka Surprise Unlock Ho Gaya! ✨</h2>
+                
+                        <p>
+                            Namaste ❤️<br/><br/>
+                            Aaj ka din thoda khaas hai… \s
+                            kyunki <b>%s</b> ka surprise finally unlock ho chuka hai!<br/>
+                            Date: <b>%s</b>
+                        </p>
+                
+                        <p>
+                            Ye chhota sa effort sirf is liye… \s
+                            kyunki kuch yaadein, kuch muskurahat aur thoda sa pyaar \s
+                            hamesha waqt se pehle dene ka mann karta hai. \s
+                            Har surprise ek nayi feeling, ek nayi yaad leke aayega.
+                        </p>
+                
+                        <p>
+                            Aap bas neeche click karo… \s
+                            aur aaj ka pal apne naam kar lo. 💛
+                        </p>
+                
+                        <a class="btn" href="%s" target="_blank">🎁 Aaj Ka Surprise Dekho</a>
+                
+                        <div class="footer">
+                            Pyaar, dua aur thodi si shaitani mehnat ke saath…<br/>
+                            — Adnan 🤍
+                        </div>
+                
+                    </div>
+                </body>
+            </html>
+            """
+                .formatted(sectionName, date, url);
     }
+
+}
 
