@@ -426,7 +426,7 @@ function openCardModal(card) {
     });
   } else {
     modalSongsEl.innerHTML =
-      '<p style="font-size:0.82rem;color:#888;">Yahan gaane ke links add kar sakte ho – YouTube, Spotify, etc.</p>';
+      '<p style="font-size:0.82rem;color:#888;">Yahaan ke liye gana bana nahi hai...</p>';
   }
 
   // CTA (Flipkart) – only for final day or any card where you set flipkartUrl

@@ -1,5 +1,7 @@
 package com.anniversary.backend.scheduler;
 
+import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -12,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Component
+@Slf4j
 public class AnniversaryScheduler {
 
         private final JavaMailSender mailSender;
@@ -26,12 +29,17 @@ public class AnniversaryScheduler {
             this.mailSender = mailSender;
         }
 
+    @PostConstruct
+    public void init() {
+        log.info("AnniversaryScheduler initialized. Recipients = {}", recipients);
+    }
+
         // Map of section names and their unlock dates
         private static final Map<String, LocalDate> UNLOCK_DATES = new LinkedHashMap<>();
 
         static {
             // Weekly unlocks (match your FE)
-            UNLOCK_DATES.put("Week 1 – Bachpan & Roots", LocalDate.of(2025, 11, 30));
+            UNLOCK_DATES.put("Week 1 – Bachpan & Roots", LocalDate.of(2025, 12, 4));
             UNLOCK_DATES.put("Week 2 – Teenage & Shaitaaniyan", LocalDate.of(2025, 12, 7));
             UNLOCK_DATES.put("Week 3 – Shaadi Ki Taiyaari", LocalDate.of(2025, 12, 14));
             UNLOCK_DATES.put("Week 4 – Shaadi Ki Yaadein", LocalDate.of(2025, 12, 21));
@@ -62,12 +70,15 @@ public class AnniversaryScheduler {
 
         // Runs once every morning at 08:00 (server time)
         // Mail sirf tab jayega jab aaj ki date kisi unlock date se match karegi
-        @Scheduled(cron = "0 0 8 * * *")
+        @Scheduled(cron = "0 * * * * *")
         public void sendUnlockMailsIfAny() {
             LocalDate today = LocalDate.now();
+            log.info("Scheduler tick – today = {}", today);
 
             UNLOCK_DATES.forEach((sectionName, date) -> {
+                log.info("Checking section '{}' with unlock date {}", sectionName, date);
                 if (today.isEqual(date)) {
+                    log.info("Matched unlock date for section '{}', sending mail…", sectionName);
                     sendUnlockMail(sectionName, date);
                 }
             });
@@ -158,7 +169,7 @@ public class AnniversaryScheduler {
                         <h2>✨ Aaj ka Surprise Unlock Ho Gaya! ✨</h2>
                 
                         <p>
-                            Namaste ❤️<br/><br/>
+                            Ek Chhota Sa Salaam… <br/><br/>
                             Aaj ka din thoda khaas hai… \s
                             kyunki <b>%s</b> ka surprise finally unlock ho chuka hai!<br/>
                             Date: <b>%s</b>
